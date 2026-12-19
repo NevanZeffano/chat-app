@@ -1,5 +1,6 @@
 import { io } from 'socket.io-client';
 import usePresenceStore from '../store/presenceStore';
+import { backendUrl } from './backendUrl';
 
 let socket = null;
 const socketListeners = new Set();
@@ -25,8 +26,7 @@ export function connectSocket(token) {
     return socket;
   }
 
-  const socketHost = window.location.hostname || 'localhost';
-  socket = io(`http://${socketHost}:3000`, { auth: { token } });
+  socket = io(backendUrl, { auth: { token } });
   notifySocketListeners();
 
   socket.on('online_users_list', (ids) => {

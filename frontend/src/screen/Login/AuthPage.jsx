@@ -11,6 +11,7 @@ export default function Login() {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const setAuth = useAuthStore((state) => state.setAuth);
@@ -35,7 +36,7 @@ export default function Login() {
         throw new Error("Server mengirim data login yang tidak lengkap. Coba lagi.");
       }
 
-      setAuth(token, user);
+      setAuth(token, user, rememberMe);
       connectSocket(token);
       navigate("/", { replace: true });
     } catch (requestError) {
@@ -176,7 +177,12 @@ export default function Login() {
                 </div>
                 <div className="qa-options">
                   <label className="qa-options__remember">
-                    <input className="qa-checkbox" defaultChecked type="checkbox" />
+                    <input
+                      className="qa-checkbox"
+                      checked={rememberMe}
+                      onChange={(event) => setRememberMe(event.target.checked)}
+                      type="checkbox"
+                    />
                     <span className="qa-options__remember-text">Ingat saya di perangkat ini</span>
                   </label>
                 </div>

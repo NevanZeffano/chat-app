@@ -189,7 +189,7 @@ async function deleteStatus(userId, statusId) {
     try {
       await fs.unlink(mediaPath);
     } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
+      if (err.code !== 'ENOENT') console.error(err);
     }
   }
 }

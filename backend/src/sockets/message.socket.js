@@ -24,8 +24,9 @@ function registerMessageHandlers(io, socket) {
     socket.data.joinedConversations.delete(conversationId);
   });
 
-  socket.on('send_message', async ({ conversationId, content, type, replyToMessageId }) => {
+  socket.on('send_message', async (payload, acknowledge) => {
     try {
+      const { conversationId, content, type, replyToMessageId } = payload || {};
       const message = await messageService.saveMessage(
         conversationId,
         socket.userId,
@@ -34,8 +35,13 @@ function registerMessageHandlers(io, socket) {
         replyToMessageId
       );
       io.to(conversationId).emit('new_message', message);
+      if (typeof acknowledge === 'function') acknowledge({ message });
     } catch (err) {
-      socket.emit('message_error', { error: err.message });
+      if (typeof acknowledge === 'function') {
+        acknowledge({ error: err.message });
+      } else {
+        socket.emit('message_error', { error: err.message });
+      }
     }
   });
 

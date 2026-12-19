@@ -1,8 +1,9 @@
 import axios from 'axios';
 import useAuthStore from '../store/authStore';
+import { backendUrl } from './backendUrl';
 
 const api = axios.create({
-  baseURL: `${window.location.protocol}//${window.location.hostname}:3000/api`,
+  baseURL: `${backendUrl}/api`,
 });
 
 api.interceptors.request.use((config) => {

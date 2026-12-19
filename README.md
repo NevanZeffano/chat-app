@@ -199,8 +199,11 @@ npm run dev
 Use the local URL printed by Vite in the terminal to open the
 application.
 
-> Make sure the frontend API and Socket.IO connection settings point to
-> the backend address used in your local environment.
+The frontend uses `http://<frontend-host>:3000` for the backend by
+default. To use another backend address, set `VITE_BACKEND_URL` in the
+frontend environment (for example, `https://chat.example.com`) and
+restart Vite. In production, route that address to the backend API,
+Socket.IO, and uploads through a TLS-capable reverse proxy.
 
 ## Environment Configuration
 

@@ -127,6 +127,7 @@ function ChatRoom() {
   const [selectedAttachment, setSelectedAttachment] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
   const [conversationLoad, setConversationLoad] = useState({
     conversationId: null,
@@ -422,6 +423,7 @@ function ChatRoom() {
 
   async function sendMessage(event) {
     event.preventDefault();
+    if (isSendingMessage) return;
     const content = message.trim();
     if (!content && !selectedAttachment) return;
     setError('');
@@ -471,14 +473,37 @@ function ChatRoom() {
       socket.emit('typing_stop', { conversationId });
       typingActiveRef.current = false;
     }
-    socket.emit('send_message', {
-      conversationId,
-      content,
-      type: 'text',
-      replyToMessageId: replyTo?.id,
-    });
-    setMessage('');
-    setReplyTo(null);
+    const replyToMessageId = replyTo?.id;
+    setIsSendingMessage(true);
+    socket.timeout(10_000).emit(
+      'send_message',
+      {
+        conversationId,
+        content,
+        type: 'text',
+        replyToMessageId,
+      },
+      (timeoutError, result) => {
+        setIsSendingMessage(false);
+        if (timeoutError || result?.error || !result?.message) {
+          setError(
+            result?.error ||
+              'Pesan belum mendapat konfirmasi server. Pesan tetap tersimpan di kolom.',
+          );
+          return;
+        }
+
+        setMessages((current) =>
+          current.some((item) => item.id === result.message.id)
+            ? current
+            : [...current, result.message],
+        );
+        setMessage((current) => current === content ? '' : current);
+        setReplyTo((current) =>
+          current?.id === replyToMessageId ? null : current,
+        );
+      },
+    );
   }
 
   function openMessageMenu(event, item) {
@@ -1123,9 +1148,14 @@ function ChatRoom() {
           type="submit"
           title="Kirim pesan"
           aria-label="Kirim pesan"
-          disabled={(!message.trim() && !selectedAttachment) || !canCompose || isUploading}
+          disabled={
+            (!message.trim() && !selectedAttachment) ||
+            !canCompose ||
+            isUploading ||
+            isSendingMessage
+          }
         >
-          <Icon>{isUploading ? 'hourglass_top' : 'send'}</Icon>
+          <Icon>{isUploading || isSendingMessage ? 'hourglass_top' : 'send'}</Icon>
         </button>
       </form>
       {previewImage && (
