@@ -1,7 +1,5 @@
 const prisma = require('../config/prisma');
-const fs = require('fs/promises');
-const path = require('path');
-const { MESSAGE_UPLOAD_DIR } = require('../config/upload');
+const { getStoredMediaUrl, removeStoredMedia } = require('../config/mediaStorage');
 const {
   assertMember,
   assertCanSendMessage,
@@ -102,7 +100,7 @@ async function saveAttachmentMessage(conversationId, senderId, file, caption, re
       senderId,
       content: caption || null,
       type,
-      attachmentUrl: `/uploads/messages/${file.filename}`,
+      attachmentUrl: getStoredMediaUrl(file, `/uploads/messages/${file.filename}`),
       attachmentName: file.originalname,
       replyToId: validReplyToId,
     },
@@ -160,13 +158,8 @@ async function deleteMessage(conversationId, messageId, userId) {
 
   await prisma.message.delete({ where: { id: message.id } });
 
-  if (message.attachmentUrl?.startsWith('/uploads/messages/')) {
-    const filePath = path.join(MESSAGE_UPLOAD_DIR, path.basename(message.attachmentUrl));
-    try {
-      await fs.unlink(filePath);
-    } catch (error) {
-      if (error.code !== 'ENOENT') console.error(error);
-    }
+  if (message.attachmentUrl) {
+    await removeStoredMedia(message.attachmentUrl).catch((error) => console.error(error));
   }
 
   return { id: message.id, conversationId: message.conversationId };

@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
+const { createUploadStorage } = require('./mediaStorage');
 
 const UPLOAD_ROOT = path.join(__dirname, '../../uploads');
 const AVATAR_DIR = path.join(UPLOAD_ROOT, 'avatars');
@@ -52,8 +53,9 @@ function getMessageMimeType(file) {
 }
 
 const avatarUpload = multer({
-  storage: multer.diskStorage({
-    destination: (req, file, cb) => cb(null, AVATAR_DIR),
+  storage: createUploadStorage({
+    directory: AVATAR_DIR,
+    folder: 'avatars',
     filename: (req, file, cb) =>
       cb(null, `${req.user.id}-${Date.now()}${EXT_BY_MIME[file.mimetype]}`),
   }),
@@ -65,8 +67,9 @@ const avatarUpload = multer({
 }).single('avatar'); // nama field di form-data
 
 const messageUpload = multer({
-  storage: multer.diskStorage({
-    destination: (req, file, cb) => cb(null, MESSAGE_UPLOAD_DIR),
+  storage: createUploadStorage({
+    directory: MESSAGE_UPLOAD_DIR,
+    folder: 'messages',
     filename: (req, file, cb) =>
       cb(null, `${crypto.randomUUID()}${MESSAGE_EXT_BY_MIME[file.mimetype]}`),
   }),
@@ -82,8 +85,9 @@ const messageUpload = multer({
 }).single('file');
 
 const statusUpload = multer({
-  storage: multer.diskStorage({
-    destination: (req, file, cb) => cb(null, STATUS_DIR),
+  storage: createUploadStorage({
+    directory: STATUS_DIR,
+    folder: 'statuses',
     filename: (req, file, cb) =>
       cb(null, `${crypto.randomUUID()}${EXT_BY_MIME[file.mimetype]}`),
   }),

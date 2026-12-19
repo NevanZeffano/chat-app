@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const { corsOptions } = require('./config/cors');
 const authRoutes = require('./routes/auth.routes');
 const contactRoutes = require('./routes/contact.routes');
 const conversationRoutes = require('./routes/conversation.routes');
@@ -9,7 +10,7 @@ const statusRoutes = require('./routes/status.routes');
 const errorMiddleware = require('./middlewares/error.middleware');
 
 const app = express();
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(express.json());
 app.use('/api/auth', authRoutes);
 app.use('/api/contacts', contactRoutes);

@@ -1,6 +1,6 @@
-const fs = require('fs');
 const profileService = require('../services/profileService');
 const { avatarUpload } = require('../config/upload');
+const { removeUploadedFile } = require('../config/mediaStorage');
 
 function sendError(res, err) {
   res.status(err.status || 400).json({ error: err.message });
@@ -57,7 +57,9 @@ function uploadAvatar(req, res) {
     try {
       res.json(await profileService.setAvatar(req.user.id, req.file));
     } catch (err) {
-      if (req.file) fs.unlink(req.file.path, () => {}); // jangan tinggalkan file yatim
+      if (req.file) {
+        removeUploadedFile(req.file).catch((cleanupError) => console.error(cleanupError));
+      }
       sendError(res, err);
     }
   });

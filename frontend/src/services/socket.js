@@ -1,5 +1,6 @@
 import { io } from 'socket.io-client';
 import usePresenceStore from '../store/presenceStore';
+import { backendUrl } from './backendUrl';
 
 let socket = null;
 const socketListeners = new Set();
@@ -25,7 +26,10 @@ export function connectSocket(token) {
     return socket;
   }
   const socketUrl =
-    import.meta.env.VITE_SOCKET_URL || 'http://localhost:3000';
+    import.meta.env.VITE_SOCKET_URL || (import.meta.env.DEV ? backendUrl : '');
+  if (!socketUrl) {
+    throw new Error('VITE_SOCKET_URL must be configured for production builds');
+  }
 
   socket = io(socketUrl, { auth: { token } });
   notifySocketListeners();

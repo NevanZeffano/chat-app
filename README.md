@@ -136,7 +136,7 @@ chat-app/
 Install the following tools before running the project:
 
 -   Git
--   Node.js and npm
+-   Node.js 20.19+ and npm
 -   Docker Desktop (or Docker Engine with Docker Compose)
 
 ### 1. Clone the repository
@@ -167,9 +167,16 @@ cd backend
 npm install
 ```
 
-Create a local `.env` file using the environment variable names and
-values required by the backend configuration. Do not copy real
-credentials into this README or commit the `.env` file.
+Create a backend `.env` from the checked-in example and replace the
+development values as needed:
+
+``` powershell
+Copy-Item .env.example .env
+```
+
+Run this command from the `backend` directory in PowerShell. Keep real
+credentials in environment files or your hosting provider's secret
+settings; never commit them.
 
 Generate the Prisma Client and apply the project's database migrations
 using the Prisma configuration included in the backend:
@@ -199,26 +206,82 @@ npm run dev
 Use the local URL printed by Vite in the terminal to open the
 application.
 
-The frontend uses `http://<frontend-host>:3000` for the backend by
-default. To use another backend address, set `VITE_BACKEND_URL` in the
-frontend environment (for example, `https://chat.example.com`) and
-restart Vite. In production, route that address to the backend API,
-Socket.IO, and uploads through a TLS-capable reverse proxy.
+For local development, copy `frontend/.env.example` to
+`frontend/.env.local`. Set
+`VITE_API_URL` to the REST API base ending in `/api`, and
+`VITE_SOCKET_URL` to the backend origin. Restart Vite after changing
+these values.
 
 ## Environment Configuration
 
-The backend requires environment configuration for its database
-connection, authentication, and any external media service used by the
-application.
+| Variable | Used by | Purpose |
+| --- | --- | --- |
+| `NODE_ENV` | Backend | Set to `production` on the backend host; local example uses `development`. |
+| `PORT` | Backend | HTTP port; defaults to `3000` locally and is usually provided by the host. |
+| `DATABASE_URL` | Backend | PostgreSQL connection string used by Prisma. |
+| `JWT_SECRET` | Backend | Private signing secret; use a long, unique random value. |
+| `CORS_ORIGINS` | Backend | Comma-separated exact browser origins, with no trailing paths or wildcard. Local origins are defaults outside production. |
+| `CLOUDINARY_URL` | Backend | Cloudinary credential URL. Optional locally; required in production so avatar, message, and status uploads persist across restarts. |
+| `VITE_API_URL` | Frontend | Public REST API base URL, ending in `/api`. |
+| `VITE_SOCKET_URL` | Frontend | Public backend origin used by Socket.IO. |
+| `VITE_APP_VERSION` | Frontend | Optional public version label displayed in settings. |
 
-Create `backend/.env` locally and follow the variable names expected by
-the backend configuration or the provided environment example, if
-available.
+Only public service URLs belong in `VITE_*` variables: Vite embeds those
+values in the browser bundle. Never put `JWT_SECRET`, `DATABASE_URL`,
+`CLOUDINARY_URL`, database passwords, or other private credentials in
+frontend variables.
 
-**Security notes:** - Never commit `.env` files or real credentials. -
-Use a strong, unique secret for JWT signing. - Do not publish real user
-phone numbers, private messages, or personal information in
-screenshots. - Use separate credentials for development and production.
+**Security notes:**
+
+- Never commit `.env` files or real credentials.
+- Use a strong, unique secret for JWT signing.
+- Do not publish real user phone numbers, private messages, or personal
+  information in screenshots.
+- Use separate credentials for development and production.
+
+## Production Deployment Preparation
+
+The application is prepared for a Vercel frontend and a Node.js backend
+host such as Render or Railway. Use managed PostgreSQL and configure
+Cloudinary for persistent uploads; local uploads remain available for
+development but are lost when an ephemeral production instance restarts.
+
+Set these backend variables in the backend host's secret/environment
+settings:
+
+- `PORT`: use the provider-assigned port (the application also defaults
+  to `3000`).
+- `NODE_ENV=production`.
+- `DATABASE_URL`: the managed PostgreSQL connection string.
+- `JWT_SECRET`: a private, long, randomly generated secret.
+- `CORS_ORIGINS`: the exact Vercel frontend origin, such as
+  `https://your-app.vercel.app`; add any custom domain as another
+  comma-separated origin.
+- `CLOUDINARY_URL`: the Cloudinary credential URL. Required for durable
+  media uploads on an ephemeral filesystem.
+
+For Vercel, set `VITE_API_URL` to
+`https://your-backend-host/api` and `VITE_SOCKET_URL` to
+`https://your-backend-host`. These values are public, not credentials.
+The backend exposes `/api/health` for a provider health check. Ensure the
+backend host supports WebSocket connections for Socket.IO.
+
+Apply committed database migrations during a controlled release, before
+starting the new application version:
+
+``` bash
+cd backend
+npm ci
+npx prisma generate --config prisma7.config.ts
+npm run db:migrate:deploy
+npm start
+```
+
+`db:migrate:deploy` applies pending Prisma migrations without resetting
+or dropping data. Do not use `prisma migrate reset` in production.
+Existing local media files are not moved automatically; copy any media
+that must be retained to Cloudinary and update its stored URLs before
+switching away from the local filesystem.
 
 ## Development
 

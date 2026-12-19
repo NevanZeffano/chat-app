@@ -1,5 +1,5 @@
-const fs = require('fs');
 const { statusUpload } = require('../config/upload');
+const { removeUploadedFile } = require('../config/mediaStorage');
 
 function uploadStatusMedia(req, res, next) {
   statusUpload(req, res, (err) => {
@@ -17,9 +17,7 @@ function validateStatusInput(req, res, next) {
 
   if (content.length > 500) {
     if (req.file) {
-      fs.unlink(req.file.path, (err) => {
-        if (err) console.error(err);
-      });
+      removeUploadedFile(req.file).catch((err) => console.error(err));
     }
     const err = new Error('Status maksimal 500 karakter');
     err.status = 400;

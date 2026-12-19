@@ -1,30 +1,55 @@
 
+const developmentOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+];
+
+const configuredOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+if (process.env.NODE_ENV === 'production' && configuredOrigins.length === 0) {
+  throw new Error('CORS_ORIGINS must be configured in production');
+}
+
+if (configuredOrigins.includes('*')) {
+  throw new Error('CORS_ORIGINS must not contain a wildcard origin');
+}
+
+for (const origin of configuredOrigins) {
+  let parsedOrigin;
+  try {
+    parsedOrigin = new URL(origin);
+  } catch {
+    throw new Error(`Invalid origin in CORS_ORIGINS: ${origin}`);
+  }
+  if (
+    !['http:', 'https:'].includes(parsedOrigin.protocol) ||
+    parsedOrigin.origin !== origin
+  ) {
+    throw new Error(`CORS_ORIGINS entries must be origins without paths: ${origin}`);
+  }
+}
+
+const allowedOrigins = new Set([
+  ...(process.env.NODE_ENV === 'production' ? [] : developmentOrigins),
+  ...configuredOrigins,
+]);
+
+function isOriginAllowed(origin) {
+  return !origin || allowedOrigins.has(origin);
+}
+
 const corsOptions = {
   origin: (origin, callback) => {
-    const defaultOrigins = [
-      'http://localhost:5173',
-      'http://127.0.0.1:5173',
-    ];
+    if (isOriginAllowed(origin)) return callback(null, true);
 
-    const configuredOrigins = (
-      process.env.CORS_ORIGINS || ''
-    )
-      .split(',')
-      .map((url) => url.trim())
-      .filter(Boolean);
-
-    const allowedOrigins = [
-      ...defaultOrigins,
-      ...configuredOrigins,
-    ];
-
-    // Izinkan request tanpa Origin, misalnya health check.
-    if (!origin || allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-
-    return callback(new Error('Origin tidak diizinkan oleh CORS'));
+    const error = new Error('Origin is not allowed by CORS');
+    error.status = 403;
+    return callback(error);
   },
+  credentials: false,
 };
 
-module.exports = corsOptions;
+module.exports = { corsOptions, isOriginAllowed };

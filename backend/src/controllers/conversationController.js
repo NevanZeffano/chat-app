@@ -1,4 +1,3 @@
-const fs = require('fs');
 const conversationService = require('../services/conversationService');
 const messageService = require('../services/messageService');
 const { assertCanSendMessage } = conversationService;
@@ -7,6 +6,7 @@ const {
   MAX_VIDEO_SIZE,
   messageUpload,
 } = require('../config/upload');
+const { removeUploadedFile } = require('../config/mediaStorage');
 
 async function createOrGet(req, res) {
   try {
@@ -80,16 +80,14 @@ async function uploadAttachment(req, res) {
       ? MAX_VIDEO_SIZE
       : MAX_ATTACHMENT_SIZE;
     if (req.file.size > maxSize) {
-      fs.unlink(req.file.path, (err) => {
-        if (err) console.error(err);
-      });
+      removeUploadedFile(req.file).catch((err) => console.error(err));
       const maxSizeMb = Math.round(maxSize / (1024 * 1024));
       return res.status(413).json({ error: `Ukuran lampiran maksimal ${maxSizeMb} MB` });
     }
 
     const caption = String(req.body.caption || '').trim();
     if (caption.length > 1000) {
-      fs.unlink(req.file.path, () => {});
+      removeUploadedFile(req.file).catch((err) => console.error(err));
       return res.status(400).json({ error: 'Keterangan lampiran maksimal 1000 karakter' });
     }
 
@@ -104,7 +102,7 @@ async function uploadAttachment(req, res) {
       req.app.get('io').to(req.params.id).emit('new_message', message);
       return res.status(201).json(message);
     } catch (err) {
-      fs.unlink(req.file.path, () => {});
+      removeUploadedFile(req.file).catch((cleanupError) => console.error(cleanupError));
       return res.status(err.status || 400).json({ error: err.message });
     }
   });

@@ -1,7 +1,12 @@
-const fs = require('fs/promises');
 const path = require('path');
 const prisma = require('../config/prisma');
 const { STATUS_DIR } = require('../config/upload');
+const {
+  getStoredMediaUrl,
+  isCloudinaryMediaUrl,
+  removeStoredMedia,
+  removeUploadedFile,
+} = require('../config/mediaStorage');
 const { isBlockedBy } = require('./conversationService');
 
 function statusError(message, status = 400) {
@@ -129,18 +134,14 @@ async function createStatus(userId, content, file) {
       data: {
         userId,
         content: content || null,
-        mediaUrl: file ? `/uploads/statuses/${file.filename}` : null,
+        mediaUrl: file ? getStoredMediaUrl(file, `/uploads/statuses/${file.filename}`) : null,
         mediaType: file ? 'image' : 'text',
         expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
       },
     });
   } catch (err) {
     if (file) {
-      try {
-        await fs.unlink(file.path);
-      } catch (cleanupError) {
-        if (cleanupError.code !== 'ENOENT') console.error(cleanupError);
-      }
+      await removeUploadedFile(file).catch((cleanupError) => console.error(cleanupError));
     }
     throw err;
   }
@@ -148,7 +149,7 @@ async function createStatus(userId, content, file) {
   return presentStatus(status);
 }
 
-async function getStatusMediaPath(requesterId, statusId) {
+async function getStatusMediaSource(requesterId, statusId) {
   const status = await prisma.status.findFirst({
     where: { id: statusId, expiresAt: { gt: new Date() } },
     select: { userId: true, mediaUrl: true },
@@ -174,6 +175,10 @@ async function getStatusMediaPath(requesterId, statusId) {
     if (contactLinks < 2) throw statusError('Kamu tidak memiliki akses ke status ini', 403);
   }
 
+  if (isCloudinaryMediaUrl(status.mediaUrl)) return status.mediaUrl;
+  if (/^https?:\/\//i.test(status.mediaUrl)) {
+    throw statusError('Status media storage URL is invalid', 500);
+  }
   return path.join(STATUS_DIR, path.basename(status.mediaUrl));
 }
 
@@ -185,19 +190,14 @@ async function deleteStatus(userId, statusId) {
 
   await prisma.status.delete({ where: { id: status.id } });
   if (status.mediaUrl) {
-    const mediaPath = path.join(STATUS_DIR, path.basename(status.mediaUrl));
-    try {
-      await fs.unlink(mediaPath);
-    } catch (err) {
-      if (err.code !== 'ENOENT') console.error(err);
-    }
+    await removeStoredMedia(status.mediaUrl).catch((err) => console.error(err));
   }
 }
 
 module.exports = {
   listStatuses,
   createStatus,
-  getStatusMediaPath,
+  getStatusMediaSource,
   deleteStatus,
   getStatusAudience,
 };

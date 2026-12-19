@@ -1,7 +1,13 @@
 // entry point: gabungkan HTTP server + Socket.io
 require('dotenv').config();
+if (process.env.NODE_ENV === 'production') {
+  for (const name of ['DATABASE_URL', 'JWT_SECRET']) {
+    if (!process.env[name]) throw new Error(`${name} must be configured in production`);
+  }
+}
 const http = require('http');
 const { Server } = require('socket.io');
+const { corsOptions, isOriginAllowed } = require('./src/config/cors');
 const app = require('./src/app');
 const socketAuthMiddleware = require('./src/sockets/auth.socket');
 const registerMessageHandlers = require('./src/sockets/message.socket');
@@ -17,7 +23,10 @@ const {
 
 const server = http.createServer(app);
 const io = new Server(server, {
-  cors: { origin: '*' } // sementara izinkan semua, nanti dipersempit
+  cors: corsOptions,
+  allowRequest: (request, callback) => {
+    callback(null, isOriginAllowed(request.headers.origin));
+  },
 });
 app.set('io', io);
 

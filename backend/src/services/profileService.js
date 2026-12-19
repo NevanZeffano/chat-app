@@ -1,7 +1,5 @@
-const fs = require('fs');
-const path = require('path');
 const prisma = require('../config/prisma');
-const { AVATAR_DIR } = require('../config/upload');
+const { getStoredMediaUrl, removeStoredMedia } = require('../config/mediaStorage');
 const { isBlockedBy } = require('./conversationService');
 
 const PROFILE_SELECT = {
@@ -185,9 +183,7 @@ async function updateProfile(userId, input) {
 }
 
 function removeAvatarFile(avatarUrl) {
-  if (!avatarUrl || !avatarUrl.startsWith('/uploads/avatars/')) return;
-  // basename mencegah path traversal (misal "../../.env")
-  fs.unlink(path.join(AVATAR_DIR, path.basename(avatarUrl)), () => {});
+  return removeStoredMedia(avatarUrl);
 }
 
 async function setAvatar(userId, file) {
@@ -200,11 +196,13 @@ async function setAvatar(userId, file) {
 
   const user = await prisma.user.update({
     where: { id: userId },
-    data: { avatarUrl: `/uploads/avatars/${file.filename}` },
+    data: { avatarUrl: getStoredMediaUrl(file, `/uploads/avatars/${file.filename}`) },
     select: PROFILE_SELECT,
   });
 
-  removeAvatarFile(current?.avatarUrl); // hapus foto lama supaya disk tidak menumpuk
+  if (current?.avatarUrl) {
+    await removeAvatarFile(current.avatarUrl).catch((err) => console.error(err));
+  }
   return user;
 }
 
@@ -220,7 +218,9 @@ async function deleteAvatar(userId) {
     select: PROFILE_SELECT,
   });
 
-  removeAvatarFile(current?.avatarUrl);
+  if (current?.avatarUrl) {
+    await removeAvatarFile(current.avatarUrl).catch((err) => console.error(err));
+  }
   return user;
 }
 
